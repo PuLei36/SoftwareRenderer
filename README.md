@@ -6,6 +6,10 @@ A shader-based software renderer written from scratch in C89. No graphics API, e
 
 Undergraduate final year project (Central South University of Forestry and Technology, Computer Science, 2026).
 
+![A workshop window reflected in the scratched visor of a sci-fi helmet](docs/images/helmet.webp)
+
+*[Damaged Helmet](assets/helmet/README.md) lit by the [Artist Workshop](assets/workshop/README.md) HDR environment. Run `Viewer pbr helmet` to orbit the model and watch the reflections move.*
+
 ## Features
 
 **Rendering pipeline**
@@ -79,6 +83,10 @@ emission + diffuse · ambient_intensity
 
 Ambient is just the diffuse color times a constant intensity. Direct light comes from a single directional light and only contributes when `n·l > 0` and the fragment is not in shadow; the highlight uses the Blinn half vector `normalize(l+v)` and is computed only when a specular map exists. Textures on this path load as LDR color with no linearization, so lighting is computed in gamma space, and the output is not tone mapped.
 
+![A coastal lighthouse and a little witch with a glossy purple hat, both rendered with Blinn-Phong shading](docs/images/blinn-phong.webp)
+
+*Blinn-Phong shading on the [lighthouse](assets/lighthouse/README.md) (left) and the [little witch](assets/witch/README.md) (right). Notice the highlights along the brim of the hat.*
+
 ### PBR
 
 Direct light uses a Cook-Torrance microfacet BRDF:
@@ -104,6 +112,10 @@ Environment maps are generated offline with Filament's `cmgen`, driven by `scrip
 
 **Tone mapping**　At the end of the fragment shader each channel goes through an ACES fit (Narkowicz) followed by a `pow(1/2.2)` gamma encode. Color maps on the PBR path are linearized at load time, while data maps (metalness, roughness, normal, AO) are left as-is.
 
+![Four views of the same car showing diffuse color, roughness, world-space normals and the shaded result](docs/images/material-layers.webp)
+
+*[Pony Cartoon](assets/ponycar/README.md), left to right: diffuse color, roughness, world-space normals and the final render. Double-click in `Viewer pbr ponycar` to inspect the material layers.*
+
 ### Shadow mapping
 
 The light uses an orthographic projection looking from `-light_dir` toward the origin, and each scene's root transform scales the model to roughly the unit sphere to match that range. The default resolution is 512×512. The shadow pass fragment shader only performs the alpha cutoff, so in practice it writes depth alone.
@@ -115,6 +127,10 @@ Lookup compares the current depth against the shadow map, with a slope-scaled bi
 Animation data lives in text `.ani` files holding each joint's parent index, inverse bind matrix, and keyframe tracks for translation, rotation and scale. Translation and scale are lerped; rotation uses quaternion slerp along the shorter arc.
 
 Each frame loops on `fmod(t, max_time)`, composes the local transform, walks the parent chain to accumulate the global transform, and multiplies by the inverse bind matrix to get the joint matrix. Vertices carry 4 joint indices and weights, and the vertex shader blends those 4 matrices by weight (linear blend skinning), with a separate inverse-transpose matrix for normals. A model can also be rigidly attached to a joint, which is how node animation works.
+
+![Three frames of a phoenix sweeping its wings downward](docs/images/phoenix.webp)
+
+*The [phoenix](assets/phoenix/README.md) at 0.1 s, 0.3 s and 0.5 s during a downstroke. The camera stays fixed.*
 
 ## Multithreaded rasterization
 
@@ -130,6 +146,10 @@ There are two parallel paths:
 The thread pool (`core/threadpool.c`) is a fixed-size implementation: the task queue is a mutex-protected linked list with a counter of outstanding tasks, idle workers wait on a semaphore (Win32) or a condition variable (POSIX), and the last task to finish signals completion, which is what `threadpool_wait` uses as the per-batch sync point. The platform differences sit behind one set of internal functions.
 
 In PBR scenes, successive iterations (an initial tile-parallel version, then simplified batch logic and handing triangle data ownership to the tasks themselves) took the frame rate from 27 FPS to 40 FPS. The program prints frame rate and average frame time to the console once a second, so running with 1 thread and with several makes for an easy comparison.
+
+![Front view of the helmet, triangle count per tile and a four-color map of worker assignments](docs/images/tiles.png)
+
+*Left: rendered frame. Center: warmer tiles contain more candidate triangles. Right: each color marks one of four worker threads. Both diagnostics cover the helmet only, not the skybox.*
 
 ## Build
 

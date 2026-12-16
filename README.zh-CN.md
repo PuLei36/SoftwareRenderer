@@ -6,6 +6,10 @@
 
 本科毕业设计（中南林业科技大学 计算机科学与技术，2026）。
 
+![工作室的窗户倒映在布满划痕的科幻头盔面罩上](docs/images/helmet.webp)
+
+*[科幻头盔](assets/helmet/README.md)由 [Artist Workshop](assets/workshop/README.md) HDR 环境照亮。运行 `Viewer pbr helmet`，绕着头盔转动相机，观察窗户的倒影如何沿面罩移动。*
+
 ## 功能
 
 **渲染管线**
@@ -79,6 +83,10 @@ emission + diffuse · ambient_intensity
 
 环境光是漫反射颜色乘一个常量强度。直接光来自一个方向光，只在 `n·l > 0` 且不在阴影中时累加，高光用 Blinn 半程向量 `normalize(l+v)`，有高光贴图时才计算。Blinn-Phong 路径的贴图按 LDR 颜色加载，不做线性化，光照直接在 gamma 空间计算，输出也不做色调映射。
 
+![使用 Blinn-Phong 着色的海岸灯塔和戴着亮紫色帽子的小女巫](docs/images/blinn-phong.webp)
+
+*同样使用 Blinn-Phong 着色的[灯塔](assets/lighthouse/README.md)（左）和[小女巫](assets/witch/README.md)（右）。右图的帽檐上可以看到明显的高光。*
+
 ### PBR
 
 直接光用 Cook-Torrance 形式的微表面 BRDF：
@@ -104,6 +112,10 @@ emission + diffuse · ambient_intensity
 
 **色调映射**　片元着色器最后对每个通道做 ACES 拟合（Narkowicz）再做 `pow(1/2.2)` 的 gamma 编码。PBR 路径的颜色贴图在加载时就线性化，数据贴图（金属度、粗糙度、法线、AO）保持原值。
 
+![同一机位下汽车的漫反射颜色、粗糙度、世界空间法线和最终渲染结果](docs/images/material-layers.webp)
+
+*[汽车](assets/ponycar/README.md)从左到右依次显示漫反射颜色、粗糙度、世界空间法线和最终渲染结果。运行 `Viewer pbr ponycar`，双击画面即可查看材质分层。*
+
 ### Shadow Mapping
 
 光源使用正交投影，朝 `-light_dir` 看向原点，各场景的根变换把模型缩放到单位球附近以匹配这个投影范围。默认分辨率 512×512。阴影 pass 的片元着色器只做 alpha cutoff，实际只写深度。
@@ -115,6 +127,10 @@ emission + diffuse · ambient_intensity
 动画数据是文本格式的 `.ani` 文件，包含每个关节的父节点索引、逆绑定矩阵，以及平移、旋转、缩放三条关键帧轨道。平移和缩放用线性插值，旋转用四元数 slerp（自动取短弧）。
 
 每帧按 `fmod(t, max_time)` 循环，先合成局部变换，再沿父子关系累乘得到全局变换，最后乘逆绑定矩阵得到关节矩阵。顶点带 4 组关节索引和权重，顶点着色器按权重线性混合这 4 个矩阵（线性混合蒙皮），法线使用单独的逆转置矩阵。模型也可以刚性挂接到某个关节上，用于节点动画。
+
+![凤凰双翼从上扬到下挥的三个动画姿态](docs/images/phoenix.webp)
+
+*固定相机，在 0.1 秒、0.3 秒和 0.5 秒截取[凤凰](assets/phoenix/README.md)振翅的三个姿态。*
 
 ## 多线程光栅化
 
@@ -130,6 +146,10 @@ emission + diffuse · ambient_intensity
 线程池（`core/threadpool.c`）是固定大小的实现：任务队列为互斥锁保护的链表，并用计数器记录未完成任务数；工作线程空闲时在信号量（Win32）或条件变量（POSIX）上等待；最后一个任务完成时发出通知，`threadpool_wait` 据此作为每批光栅化的同步点。两个平台的差异封装在同一组内部函数之后。
 
 PBR 场景经过多轮迭代（初版 Tile 并行，之后简化批处理逻辑、改为由任务自行释放三角形数据），帧率从 27 FPS 提升到 40 FPS。程序运行时每秒在控制台输出帧率和平均帧耗时，可以用 1 个线程和多个线程分别运行对比。
+
+![头盔正面渲染图、每个分块的候选三角形数量和四个工作线程的分配图](docs/images/tiles.png)
+
+*左：渲染结果。中：分块颜色越暖，候选三角形越多。右：四种颜色分别对应四个工作线程。两张诊断图只统计头盔，不含天空盒。*
 
 ## 构建
 
